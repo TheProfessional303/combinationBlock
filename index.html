@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Pixel Target</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      background: #0a0a0a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: 'Press Start 2P', monospace;
+      overflow-x: hidden;
+      padding: 8px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    #hud {
+      color: #ffee00;
+      font-size: 12px;
+      text-shadow: 2px 2px 0 #000;
+      margin-bottom: 12px;
+      letter-spacing: 1px;
+      min-height: 16px;
+    }
+
+    #hud.hidden {
+      visibility: hidden;
+    }
+
+    #game-area {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    #game-wrapper {
+      position: relative;
+      border: 4px solid #222;
+      box-shadow: 0 0 0 4px #111, 0 0 24px rgba(0, 0, 0, 0.8);
+      width: 100%;
+      max-width: 640px;
+    }
+
+    #grid-retry-btn {
+      font-size: 10px;
+      padding: 16px 14px;
+      align-self: center;
+      white-space: nowrap;
+    }
+
+    #grid-retry-btn.hidden {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #1a1a1a;
+    }
+
+    #flash-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: none;
+    }
+
+    .screen-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.85);
+      gap: 20px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .screen-overlay.visible {
+      display: flex;
+    }
+
+    .screen-title {
+      font-size: 22px;
+      line-height: 1.8;
+      text-shadow: 3px 3px 0 #000;
+      color: #2288ff;
+    }
+
+    .screen-title.large {
+      font-size: 26px;
+      color: #ffee00;
+    }
+
+    .screen-subtitle {
+      font-size: 10px;
+      color: #888;
+      line-height: 2;
+      max-width: 520px;
+    }
+
+    .screen-subtitle.win {
+      color: #00ff66;
+      font-size: 12px;
+    }
+
+    .screen-subtitle.blink {
+      animation: blink 0.6s step-end infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .pixel-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 12px;
+      padding: 14px 24px;
+      background: #333;
+      color: #fff;
+      border: 4px solid #111;
+      box-shadow: 4px 4px 0 #000;
+      cursor: pointer;
+      image-rendering: pixelated;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .pixel-btn.primary {
+      background: #2288ff;
+      color: #fff;
+    }
+
+    .pixel-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    .pixel-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 #000;
+    }
+
+    #level-label {
+      font-size: 9px;
+      color: #666;
+      letter-spacing: 1px;
+    }
+
+    #level-preview {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 8px 0 4px;
+      max-width: 420px;
+      width: 100%;
+    }
+
+    .level-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      padding: 10px 4px;
+      border: 3px solid #333;
+      color: #777;
+      background: #111;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 #000;
+    }
+
+    .level-btn:hover {
+      filter: brightness(1.2);
+      color: #aaa;
+    }
+
+    .level-btn.selected {
+      border-color: #2288ff;
+      color: #2288ff;
+      background: #0a1a2a;
+      box-shadow: 2px 2px 0 #003366;
+    }
+
+    .level-btn.done {
+      border-color: #00aa44;
+      color: #00ff66;
+    }
+
+    .level-btn.done.selected {
+      border-color: #2288ff;
+      color: #66ffaa;
+      background: #0a2a1a;
+    }
+
+    .level-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 #000;
+    }
+
+    #hint {
+      color: #666;
+      font-size: 8px;
+      margin-top: 14px;
+      text-align: center;
+      line-height: 2;
+      min-height: 16px;
+    }
+
+    #hint.hidden {
+      visibility: hidden;
+    }
+
+    #touch-controls {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      margin-top: 12px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #touch-controls.visible {
+      display: flex;
+    }
+
+    .mobile-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      width: 100%;
+    }
+
+    #mobile-retry-btn {
+      font-size: 10px;
+      padding: 12px 20px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, min(18vw, 64px));
+      grid-template-rows: repeat(2, min(18vw, 64px));
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .dir-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 14px;
+      background: #333;
+      color: #fff;
+      border: 4px solid #111;
+      box-shadow: 4px 4px 0 #000;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .dir-btn:active,
+    .dir-btn.pressed {
+      background: #2288ff;
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 #000;
+    }
+
+    .dir-btn[data-dir="up"] { grid-column: 2; grid-row: 1; }
+    .dir-btn[data-dir="left"] { grid-column: 1; grid-row: 2; }
+    .dir-btn[data-dir="down"] { grid-column: 2; grid-row: 2; }
+    .dir-btn[data-dir="right"] { grid-column: 3; grid-row: 2; }
+
+    @media (max-width: 768px), (hover: none) and (pointer: coarse) {
+      #hud {
+        font-size: 9px;
+        text-align: center;
+        line-height: 1.8;
+        padding: 0 4px;
+      }
+
+      .screen-title.large {
+        font-size: 18px;
+      }
+
+      .screen-subtitle {
+        font-size: 8px;
+      }
+
+      .screen-overlay {
+        gap: 14px;
+        padding: 16px;
+        overflow-y: auto;
+      }
+
+      #level-preview {
+        grid-template-columns: repeat(4, 1fr);
+        max-width: 100%;
+      }
+
+      .level-btn {
+        font-size: 7px;
+        padding: 8px 2px;
+      }
+
+      .pixel-btn {
+        font-size: 10px;
+        padding: 12px 16px;
+      }
+
+      #grid-retry-btn {
+        display: none !important;
+      }
+
+      #game-area {
+        flex-direction: column;
+        gap: 0;
+      }
+
+      #hint {
+        font-size: 7px;
+      }
+    }
+
+    @media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+      #touch-controls {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+  <div id="hud" class="hidden">LEVEL 1 &nbsp;|&nbsp; TARGET GOAL: --</div>
+  <div id="game-area">
+    <div id="game-wrapper">
+      <canvas id="game" width="640" height="480"></canvas>
+      <div id="flash-overlay"></div>
+
+      <div id="main-menu" class="screen-overlay visible">
+      <div class="screen-title large">PIXEL TARGET</div>
+      <div class="screen-subtitle">Hit the exact number.<br>Avoid the wrong pickups.</div>
+      <div id="level-label">SELECT LEVEL</div>
+      <div id="level-preview"></div>
+      <button id="start-btn" class="pixel-btn primary">PLAY LV 1</button>
+    </div>
+
+    <div id="win-screen" class="screen-overlay">
+      <div id="win-title" class="screen-subtitle win blink">YOU WIN!</div>
+      <div id="win-detail" class="screen-subtitle"></div>
+      <div class="btn-row">
+        <button id="next-btn" class="pixel-btn primary">NEXT LEVEL</button>
+        <button id="win-retry-btn" class="pixel-btn">RETRY</button>
+        <button id="menu-btn" class="pixel-btn">MENU</button>
+      </div>
+    </div>
+    </div>
+    <button id="grid-retry-btn" class="pixel-btn hidden">RETRY</button>
+  </div>
+  <div id="touch-controls">
+    <div class="mobile-actions">
+      <button id="mobile-retry-btn" class="pixel-btn">RETRY</button>
+    </div>
+    <div class="dpad">
+      <button type="button" class="dir-btn" data-dir="up" aria-label="Move up">▲</button>
+      <button type="button" class="dir-btn" data-dir="left" aria-label="Move left">◀</button>
+      <button type="button" class="dir-btn" data-dir="down" aria-label="Move down">▼</button>
+      <button type="button" class="dir-btn" data-dir="right" aria-label="Move right">▶</button>
+    </div>
+  </div>
+  <div id="hint" class="hidden">WASD / ARROWS to move</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const hud = document.getElementById('hud');
+    const hint = document.getElementById('hint');
+    const flashOverlay = document.getElementById('flash-overlay');
+    const mainMenu = document.getElementById('main-menu');
+    const winScreen = document.getElementById('win-screen');
+    const winTitle = document.getElementById('win-title');
+    const winDetail = document.getElementById('win-detail');
+    const levelPreview = document.getElementById('level-preview');
+    const startBtn = document.getElementById('start-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const winRetryBtn = document.getElementById('win-retry-btn');
+    const gridRetryBtn = document.getElementById('grid-retry-btn');
+    const mobileRetryBtn = document.getElementById('mobile-retry-btn');
+    const touchControls = document.getElementById('touch-controls');
+    const dirButtons = document.querySelectorAll('.dir-btn');
+    const menuBtn = document.getElementById('menu-btn');
+
+    const CANVAS_W = 640;
+    const CANVAS_H = 480;
+
+    const TILE = 32;
+    const PLAYER_SIZE = 28;
+    const PICKUP_SIZE = 24;
+    const OUTLINE = 2;
+
+    function pickupPos(col, row) {
+      return {
+        x: col * TILE + (TILE - PICKUP_SIZE) / 2,
+        y: row * TILE + (TILE - PICKUP_SIZE) / 2,
+      };
+    }
+
+    function playerPos(col, row) {
+      return {
+        x: col * TILE + (TILE - PLAYER_SIZE) / 2,
+        y: row * TILE + (TILE - PLAYER_SIZE) / 2,
+        value: 0,
+      };
+    }
+
+    const LEVELS = [
+      {
+        goal: 7,
+        speed: 3,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 17, row: 2, value: 3 },
+          { col: 17, row: 12, value: -2 },
+          { col: 2, row: 12, value: -5 },
+        ],
+      },
+      {
+        goal: 10,
+        speed: 3,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 3, row: 2, value: 7 },
+          { col: 16, row: 2, value: 3 },
+          { col: 3, row: 12, value: -2 },
+          { col: 16, row: 12, value: -5 },
+          { col: 9, row: 2, value: 3 },
+          { col: 9, row: 12, value: -2 },
+        ],
+      },
+      {
+        goal: 14,
+        speed: 3.25,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 17, row: 2, value: 7 },
+          { col: 2, row: 12, value: 3 },
+          { col: 17, row: 12, value: -2 },
+          { col: 5, row: 7, value: -5 },
+          { col: 14, row: 7, value: +3 },
+        ],
+      },
+      {
+        goal: 10,
+        speed: 3.5,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 17, row: 2, value: 3 },
+          { col: 2, row: 12, value: -5 },
+          { col: 17, row: 12, value: -2 },
+          { col: 5, row: 5, value: 3 },
+          { col: 14, row: 5, value: -2 },
+          { col: 5, row: 10, value: 7 },
+          { col: 14, row: 10, value: -5 },
+        ],
+      },
+      {
+        goal: 17,
+        speed: 3.75,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 9, row: 2, value: 7 },
+          { col: 17, row: 2, value: 3 },
+          { col: 2, row: 12, value: -2 },
+          { col: 9, row: 12, value: -5 },
+          { col: 17, row: 12, value: 3 },
+          { col: 5, row: 7, value: -2 },
+          { col: 14, row: 7, value: -5 },
+        ],
+      },
+      {
+        goal: 21,
+        speed: 4,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 9, row: 2, value: 7 },
+          { col: 17, row: 2, value: 7 },
+          { col: 2, row: 12, value: -2 },
+          { col: 9, row: 12, value: -5 },
+          { col: 17, row: 12, value: 3 },
+          { col: 5, row: 7, value: -2 },
+          { col: 14, row: 7, value: 3 },
+        ],
+      },
+      {
+        goal: 15,
+        speed: 4.1,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 17, row: 2, value: 7 },
+          { col: 2, row: 12, value: 3 },
+          { col: 17, row: 12, value: -2 },
+          { col: 5, row: 4, value: -5 },
+          { col: 14, row: 4, value: 3 },
+          { col: 5, row: 10, value: -2 },
+          { col: 14, row: 10, value: 7 },
+          { col: 9, row: 12, value: -5 },
+        ],
+      },
+      {
+        goal: 18,
+        speed: 4.25,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 9, row: 2, value: 7 },
+          { col: 17, row: 2, value: 3 },
+          { col: 2, row: 12, value: 3 },
+          { col: 17, row: 12, value: -2 },
+          { col: 5, row: 5, value: -5 },
+          { col: 14, row: 5, value: -2 },
+          { col: 5, row: 10, value: 7 },
+          { col: 14, row: 10, value: -5 },
+          { col: 9, row: 12, value: 3 },
+        ],
+      },
+      {
+        goal: 20,
+        speed: 4.4,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 9, row: 2, value: 7 },
+          { col: 17, row: 2, value: 3 },
+          { col: 2, row: 12, value: 3 },
+          { col: 17, row: 12, value: -2 },
+          { col: 5, row: 4, value: -5 },
+          { col: 14, row: 4, value: -2 },
+          { col: 5, row: 10, value: 7 },
+          { col: 14, row: 10, value: -5 },
+          { col: 9, row: 12, value: -2 },
+          { col: 3, row: 7, value: 3 },
+        ],
+      },
+      {
+        goal: 22,
+        speed: 4.5,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 9, row: 2, value: 7 },
+          { col: 17, row: 2, value: 7 },
+          { col: 2, row: 12, value: 3 },
+          { col: 17, row: 12, value: -2 },
+          { col: 5, row: 4, value: -5 },
+          { col: 14, row: 4, value: -2 },
+          { col: 5, row: 10, value: 3 },
+          { col: 14, row: 10, value: -5 },
+          { col: 9, row: 12, value: 7 },
+          { col: 3, row: 7, value: -2 },
+          { col: 16, row: 7, value: -5 },
+        ],
+      },
+      {
+        goal: 25,
+        speed: 4.65,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 9, row: 2, value: 7 },
+          { col: 17, row: 2, value: 7 },
+          { col: 2, row: 12, value: 3 },
+          { col: 17, row: 12, value: 3 },
+          { col: 5, row: 4, value: -2 },
+          { col: 14, row: 4, value: -5 },
+          { col: 5, row: 10, value: -2 },
+          { col: 14, row: 10, value: 7 },
+          { col: 9, row: 12, value: -5 },
+          { col: 3, row: 7, value: 3 },
+          { col: 16, row: 7, value: -2 },
+        ],
+      },
+      {
+        goal: 28,
+        speed: 4.75,
+        player: { col: 10, row: 7 },
+        pickups: [
+          { col: 2, row: 2, value: 7 },
+          { col: 9, row: 2, value: 7 },
+          { col: 17, row: 2, value: 7 },
+          { col: 2, row: 12, value: 7 },
+          { col: 17, row: 12, value: -2 },
+          { col: 5, row: 4, value: -5 },
+          { col: 14, row: 4, value: -2 },
+          { col: 5, row: 10, value: 3 },
+          { col: 14, row: 10, value: -5 },
+          { col: 9, row: 12, value: 3 },
+          { col: 3, row: 7, value: -2 },
+          { col: 16, row: 7, value: -5 },
+          { col: 9, row: 4, value: 7 },
+          { col: 9, row: 10, value: -2 },
+        ],
+      },
+    ];
+
+    const PROGRESS_KEY = 'pixel-target-completed';
+
+    const input = { up: false, down: false, left: false, right: false };
+    let selectedLevel = 0;
+    let currentLevel = 0;
+    let completedLevels = new Set();
+    let goal = 0;
+    let playerSpeed = 3;
+    let player = { x: 0, y: 0, value: 0 };
+    let pickups = [];
+    let gameState = 'menu';
+    let flashTimer = 0;
+
+    function rectsOverlap(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    function buildLevel(levelIndex) {
+      const level = LEVELS[levelIndex];
+      goal = level.goal;
+      playerSpeed = level.speed;
+      player = playerPos(level.player.col, level.player.row);
+      pickups = level.pickups.map((pickup) => ({
+        ...pickupPos(pickup.col, pickup.row),
+        value: pickup.value,
+      }));
+    }
+
+    function clearInput() {
+      input.up = false;
+      input.down = false;
+      input.left = false;
+      input.right = false;
+      dirButtons.forEach((btn) => btn.classList.remove('pressed'));
+    }
+
+    function setKeyboardInput(key, pressed) {
+      if (key === 'ArrowUp' || key === 'w' || key === 'W') input.up = pressed;
+      if (key === 'ArrowDown' || key === 's' || key === 'S') input.down = pressed;
+      if (key === 'ArrowLeft' || key === 'a' || key === 'A') input.left = pressed;
+      if (key === 'ArrowRight' || key === 'd' || key === 'D') input.right = pressed;
+    }
+
+    function usesTouchControls() {
+      return window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches;
+    }
+
+    function updateHintText() {
+      hint.textContent = usesTouchControls()
+        ? 'Use D-PAD below to move'
+        : 'WASD / ARROWS to move';
+    }
+
+    function updateTouchControlsVisibility() {
+      if (gameState === 'playing' && usesTouchControls()) {
+        touchControls.classList.add('visible');
+      } else {
+        touchControls.classList.remove('visible');
+        clearInput();
+      }
+    }
+
+    function updateHud() {
+      hud.textContent = `LEVEL ${currentLevel + 1}  |  TARGET GOAL: ${goal}`;
+    }
+
+    function bindDirectionButton(btn) {
+      const dir = btn.dataset.dir;
+
+      const press = (e) => {
+        e.preventDefault();
+        input[dir] = true;
+        btn.classList.add('pressed');
+      };
+
+      const release = (e) => {
+        e.preventDefault();
+        input[dir] = false;
+        btn.classList.remove('pressed');
+      };
+
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    function loadProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '[]');
+        completedLevels = new Set(saved.filter((n) => n >= 0 && n < LEVELS.length));
+      } catch {
+        completedLevels = new Set();
+      }
+    }
+
+    function saveProgress() {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify([...completedLevels]));
+    }
+
+    function updateStartButton() {
+      startBtn.textContent = `PLAY LV ${selectedLevel + 1}`;
+    }
+
+    function renderLevelPicker() {
+      levelPreview.innerHTML = LEVELS.map((_, index) => {
+        const classes = ['level-btn'];
+        if (index === selectedLevel) classes.push('selected');
+        if (completedLevels.has(index)) classes.push('done');
+        return `<button type="button" class="${classes.join(' ')}" data-level="${index}">LV ${index + 1}</button>`;
+      }).join('');
+
+      levelPreview.querySelectorAll('.level-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedLevel = Number(btn.dataset.level);
+          renderLevelPicker();
+          updateStartButton();
+        });
+      });
+
+      updateStartButton();
+    }
+
+    function showMenu() {
+      gameState = 'menu';
+      selectedLevel = currentLevel;
+      clearInput();
+      renderLevelPicker();
+      mainMenu.classList.add('visible');
+      winScreen.classList.remove('visible');
+      hud.classList.add('hidden');
+      hint.classList.add('hidden');
+      gridRetryBtn.classList.add('hidden');
+      updateTouchControlsVisibility();
+      flashTimer = 0;
+      flashOverlay.style.opacity = '0';
+    }
+
+    function startLevel(levelIndex) {
+      currentLevel = levelIndex;
+      buildLevel(currentLevel);
+      updateHud();
+      gameState = 'playing';
+      clearInput();
+      flashTimer = 0;
+      flashOverlay.style.opacity = '0';
+      mainMenu.classList.remove('visible');
+      winScreen.classList.remove('visible');
+      hud.classList.remove('hidden');
+      hint.classList.remove('hidden');
+      updateHintText();
+      gridRetryBtn.classList.remove('hidden');
+      updateTouchControlsVisibility();
+    }
+
+    function startGame() {
+      startLevel(selectedLevel);
+    }
+
+    function showWinScreen() {
+      gameState = 'win';
+      clearInput();
+      updateTouchControlsVisibility();
+      completedLevels.add(currentLevel);
+      saveProgress();
+      const isFinalLevel = currentLevel >= LEVELS.length - 1;
+
+      if (isFinalLevel) {
+        winTitle.textContent = 'YOU WIN!';
+        winDetail.textContent = 'ALL LEVELS CLEAR!';
+        nextBtn.style.display = 'none';
+      } else {
+        winTitle.textContent = 'LEVEL CLEAR!';
+        winDetail.textContent = `LEVEL ${currentLevel + 1} COMPLETE`;
+        nextBtn.style.display = '';
+        nextBtn.textContent = `LEVEL ${currentLevel + 2}`;
+      }
+
+      winScreen.classList.add('visible');
+    }
+
+    function drawGrid() {
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.strokeStyle = '#252525';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= CANVAS_W; x += TILE) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, CANVAS_H);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= CANVAS_H; y += TILE) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(CANVAS_W, y);
+        ctx.stroke();
+      }
+    }
+
+    function drawOutlinedRect(x, y, w, h, fill, outline) {
+      ctx.fillStyle = outline;
+      ctx.fillRect(x - OUTLINE, y - OUTLINE, w + OUTLINE * 2, h + OUTLINE * 2);
+      ctx.fillStyle = fill;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    function drawPickup(p) {
+      const fill = p.value > 0 ? '#22cc44' : '#dd2222';
+      drawOutlinedRect(p.x, p.y, PICKUP_SIZE, PICKUP_SIZE, fill, '#111');
+
+      ctx.fillStyle = '#fff';
+      ctx.font = '8px "Press Start 2P"';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = p.value > 0 ? `+${p.value}` : `${p.value}`;
+      ctx.fillText(label, p.x + PICKUP_SIZE / 2, p.y + PICKUP_SIZE / 2 + 1);
+    }
+
+    function drawPlayer() {
+      drawOutlinedRect(player.x, player.y, PLAYER_SIZE, PLAYER_SIZE, '#2288ff', '#111');
+
+      ctx.fillStyle = '#fff';
+      ctx.font = '10px "Press Start 2P"';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(player.value), player.x + PLAYER_SIZE / 2, player.y + PLAYER_SIZE / 2 + 1);
+    }
+
+    function triggerFlash(color) {
+      flashTimer = 8;
+      flashOverlay.style.background = color;
+      flashOverlay.style.opacity = '0.45';
+    }
+
+    function updateFlash() {
+      if (flashTimer > 0) {
+        flashTimer--;
+        flashOverlay.style.opacity = String(0.45 * (flashTimer / 8));
+        if (flashTimer === 0) {
+          flashOverlay.style.opacity = '0';
+        }
+      }
+    }
+
+    function checkWin() {
+      if (player.value === goal) {
+        showWinScreen();
+      }
+    }
+
+    function handleCollisions() {
+      const playerRect = { x: player.x, y: player.y, w: PLAYER_SIZE, h: PLAYER_SIZE };
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const p = pickups[i];
+        const pickupRect = { x: p.x, y: p.y, w: PICKUP_SIZE, h: PICKUP_SIZE };
+        if (rectsOverlap(playerRect, pickupRect)) {
+          player.value += p.value;
+          triggerFlash(p.value > 0 ? '#44ff88' : '#ff4444');
+          pickups.splice(i, 1);
+          checkWin();
+        }
+      }
+    }
+
+    function updatePlayer() {
+      if (gameState !== 'playing') return;
+
+      let dx = 0;
+      let dy = 0;
+      if (input.up) dy -= playerSpeed;
+      if (input.down) dy += playerSpeed;
+      if (input.left) dx -= playerSpeed;
+      if (input.right) dx += playerSpeed;
+
+      if (dx !== 0 && dy !== 0) {
+        dx *= 0.707;
+        dy *= 0.707;
+      }
+
+      player.x = Math.max(0, Math.min(CANVAS_W - PLAYER_SIZE, player.x + dx));
+      player.y = Math.max(0, Math.min(CANVAS_H - PLAYER_SIZE, player.y + dy));
+
+      handleCollisions();
+    }
+
+    function render() {
+      drawGrid();
+      if (gameState !== 'menu') {
+        pickups.forEach(drawPickup);
+        drawPlayer();
+      }
+      updateFlash();
+    }
+
+    function gameLoop() {
+      updatePlayer();
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+        e.preventDefault();
+      }
+      setKeyboardInput(e.key, true);
+    });
+
+    window.addEventListener('keyup', (e) => {
+      setKeyboardInput(e.key, false);
+    });
+
+    window.addEventListener('blur', clearInput);
+    window.addEventListener('resize', updateHintText);
+
+    dirButtons.forEach(bindDirectionButton);
+
+    startBtn.addEventListener('click', startGame);
+    nextBtn.addEventListener('click', () => startLevel(currentLevel + 1));
+    function retryCurrentLevel() {
+      startLevel(currentLevel);
+    }
+
+    winRetryBtn.addEventListener('click', retryCurrentLevel);
+    gridRetryBtn.addEventListener('click', retryCurrentLevel);
+    mobileRetryBtn.addEventListener('click', retryCurrentLevel);
+    menuBtn.addEventListener('click', showMenu);
+
+    loadProgress();
+    updateHintText();
+    renderLevelPicker();
+    showMenu();
+    gameLoop();
+  </script>
+</body>
+</html>
